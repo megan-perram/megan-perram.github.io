@@ -207,7 +207,7 @@ textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba
 :root{--neon1:#a6dcf5;--neon2:#4fa9df;--neon3:#3591cc;--on-accent:#06192a}
 :root[data-look=night]{--accent:#6cc3ec}
 .sel,.prim,.rb[aria-pressed=true],.chip[aria-pressed=true],.mi.over{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(0,40,80,.15),0 1px 4px rgba(53,145,204,.25)!important;border-color:#3a8fc6!important}
-.ribbon{justify-content:space-between;gap:6px 10px;padding:8px 16px;flex-wrap:wrap}
+.ribbon{justify-content:flex-start;gap:8px 22px;padding:8px 16px;flex-wrap:wrap}
 .grp{gap:6px;border:0!important;padding-right:0}
 .rb{min-height:32px;padding:4px 10px;font-size:13px;border-radius:7px}
 .btns{gap:9px;margin:10px 0}
@@ -293,9 +293,14 @@ textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba
 
 <div class="pop" id="selbar" role="toolbar" aria-label="Selection tools"></div>
 <div class="pop" id="tagpop"></div>
+<style>
+#resClose{padding:9px 18px!important;min-height:40px!important;font-size:14px!important;white-space:nowrap}
+#tagpop{max-width:460px}
+.pop .tglab{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:0 8px 0 6px}
+</style>
 <section id="research" role="dialog" aria-modal="true" aria-labelledby="rTitle">
   <div class="rwrap">
-    <div style="display:flex;justify-content:flex-end"><button class="chip" id="resClose">Back to My Essay</button></div>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:18px"><button class="chip" id="resClose">&larr; Back to My Essay</button></div>
     <div class="rhead"><img class="avatar" alt="" id="rAvatar"><h2 id="rTitle">The Research Behind This Tool</h2></div>
     <p class="rintro">Every part of the Research Essay Assistant was shaped by research on how AI writing tools can support learning instead of replacing it. Here is what each feature does, and why.</p>
     <details open><summary>How the Tool Is Designed</summary><div class="ritems" id="rDesign"></div></details>
@@ -461,8 +466,12 @@ document.addEventListener('selectionchange',()=>{
   if($('#bCh'))$('#bCh').onclick=()=>challenge(txt);
   place(selbar,r.getBoundingClientRect());
 });
-function closePops(){selbar.classList.remove('on');tagpop.classList.remove('on')}
-document.addEventListener('mousedown',e=>{if(!selbar.contains(e.target)&&!tagpop.contains(e.target)&&!ed.contains(e.target))closePops()});
+function closePops(){selbar.classList.remove('on');tagpop.classList.remove('on');retagTid=null}
+document.addEventListener('mousedown',e=>{
+  if(selbar.contains(e.target)||tagpop.contains(e.target))return;
+  if(tagpop.classList.contains('on')){tagpop.classList.remove('on');retagTid=null}
+  if(!ed.contains(e.target))selbar.classList.remove('on');
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
 
 /* ---------- tagging ---------- */
@@ -486,7 +495,9 @@ function tagMenu(sec){
   selbar.classList.remove('on');place(tagpop,r.getBoundingClientRect());
 }
 function count(id){return new Set([...ed.querySelectorAll(`.tg[data-tag="${id}"]`)].map(s=>s.dataset.tid)).size}
+let retagTid=null;
 function applyTag(id){
+  if(retagTid){const tid=retagTid;retagTid=null;ed.querySelectorAll(`.tg[data-tid="${tid}"]`).forEach(s=>{s.dataset.tag=id;delete s.dataset.n;delete s.dataset.lbl});getSelection().removeAllRanges();changed();return}
   const r=savedRange;if(!r)return;const tid=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT,{acceptNode:n=>r.intersectsNode(n)&&n.data.length?1:2});
   const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
@@ -499,8 +510,11 @@ function untag(tid){ed.querySelectorAll(`.tg[data-tid="${tid}"]`).forEach(s=>{wh
 ed.addEventListener('click',e=>{
   const sp=e.target.closest('.tg');if(!sp||!S.colour||!getSelection().isCollapsed)return;
   const t=T[sp.dataset.tag];if(!t)return;
-  tagpop.innerHTML=`<div class="row" style="align-items:center"><span class="chip" style="border:0"><span class="sw" style="background:${col(t.id)}"></span>${t.lab}${sp.dataset.n?' '+sp.dataset.n:''}</span><button class="chip" id="rm">Remove Tag</button></div>`;
-  $('#rm').onclick=()=>{untag(sp.dataset.tid);closePops()};place(tagpop,sp.getBoundingClientRect());
+  tagpop.innerHTML=`<div class="row" style="align-items:center"><span class="tglab"><span class="sw" style="background:${col(t.id)}"></span>${t.lab}${sp.dataset.n?' '+sp.dataset.n:''}</span><button class="chip" id="chg">Change Tag</button><button class="chip" id="rm">Remove Tag</button></div>`;
+  tagpop.querySelectorAll('button').forEach(b=>b.onmousedown=e=>e.preventDefault());
+  $('#rm').onclick=()=>{untag(sp.dataset.tid);closePops()};
+  $('#chg').onclick=()=>{retagTid=sp.dataset.tid;const r=document.createRange();r.selectNodeContents(sp);savedRange=r;tagMenu()};
+  place(tagpop,sp.getBoundingClientRect());
 });
 
 /* ---------- map + numbering ---------- */
